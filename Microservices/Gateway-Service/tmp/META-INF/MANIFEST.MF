@@ -1,0 +1,8 @@
+Manifest-Version: 1.0
+Created-By: Maven JAR Plugin 3.5.0
+Java-Version: 17
+Build-Jdk-Spec: 25
+Implementation-Title: spring-cloud-gateway-server-webmvc
+Implementation-Version: 5.0.2
+Implementation-Vendor: Pivotal Software, Inc.
+

@@ -1,0 +1,10 @@
+tensorflow>=2.15.0
+shap>=0.44.0
+pandas
+numpy
+scikit-learn
+flask
+flask-cors
+matplotlib
+joblib
+protobuf

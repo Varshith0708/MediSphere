@@ -1,0 +1,197 @@
+{
+  "groups": [
+    {
+      "name": "spring.cloud.gateway.server.webmvc",
+      "type": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter",
+      "type": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "spring.cloud.gateway.server.webmvc.form-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the form-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.forwarded-by-enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether to add the \"by\" parameter to the Forwarded header.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties",
+      "defaultValue": false
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.forwarded-request-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the forwarded-request-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.remove-content-length-request-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the remove-content-length-request-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.remove-hop-by-hop-request-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the remove-hop-by-hop-request-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.remove-hop-by-hop-response-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the remove-hop-by-hop-response-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.remove-http2-status-response-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the remove-http2-status-response-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.routes",
+      "type": "java.util.List<org.springframework.cloud.gateway.server.mvc.config.RouteProperties>",
+      "description": "List of Routes.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.routes-map",
+      "type": "java.util.LinkedHashMap<java.lang.String,org.springframework.cloud.gateway.server.mvc.config.RouteProperties>",
+      "description": "Map of Routes.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.streaming-buffer-size",
+      "type": "java.lang.Integer",
+      "description": "Buffer size for streaming media mime-types.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties",
+      "defaultValue": 16384
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.streaming-media-types",
+      "type": "java.util.List<org.springframework.http.MediaType>",
+      "description": "Mime-types that are streaming.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.transfer-encoding-normalization-request-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the transfer-encoding-normalization-request-headers-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.trusted-proxies",
+      "type": "java.lang.String",
+      "description": "Regular expression defining proxies that are trusted when they appear in a Forwarded of X-Forwarded header.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.use-framework-retry-filter",
+      "type": "java.lang.Boolean",
+      "description": "In the case where Spring Retry is on the classpath but you still want to use Spring Framework retry as your retry filter, set this property to true.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.config.GatewayMvcProperties",
+      "defaultValue": false
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.weight-calculator-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Enables the weight-calculator-filter.",
+      "defaultValue": "true"
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.enabled",
+      "type": "java.lang.Boolean",
+      "description": "If the XForwardedHeadersFilter is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.for-append",
+      "type": "java.lang.Boolean",
+      "description": "If appending X-Forwarded-For as a list is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.for-enabled",
+      "type": "java.lang.Boolean",
+      "description": "If X-Forwarded-For is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.host-append",
+      "type": "java.lang.Boolean",
+      "description": "If appending X-Forwarded-Host as a list is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.host-enabled",
+      "type": "java.lang.Boolean",
+      "description": "If X-Forwarded-Host is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.order",
+      "type": "java.lang.Integer",
+      "description": "The order of the XForwardedHeadersFilter.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": 0
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.port-append",
+      "type": "java.lang.Boolean",
+      "description": "If appending X-Forwarded-Port as a list is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.port-enabled",
+      "type": "java.lang.Boolean",
+      "description": "If X-Forwarded-Port is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.prefix-append",
+      "type": "java.lang.Boolean",
+      "description": "If appending X-Forwarded-Prefix as a list is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.prefix-enabled",
+      "type": "java.lang.Boolean",
+      "description": "If X-Forwarded-Prefix is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.proto-append",
+      "type": "java.lang.Boolean",
+      "description": "If appending X-Forwarded-Proto as a list is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    },
+    {
+      "name": "spring.cloud.gateway.server.webmvc.x-forwarded-request-headers-filter.proto-enabled",
+      "type": "java.lang.Boolean",
+      "description": "If X-Forwarded-Proto is enabled.",
+      "sourceType": "org.springframework.cloud.gateway.server.mvc.filter.XForwardedRequestHeadersFilterProperties",
+      "defaultValue": true
+    }
+  ],
+  "hints": [],
+  "ignored": {
+    "properties": []
+  }
+}
