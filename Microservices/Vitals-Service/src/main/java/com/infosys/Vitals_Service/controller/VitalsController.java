@@ -26,6 +26,8 @@ import com.infosys.Vitals_Service.service.VitalsService;
 
 import jakarta.validation.Valid;
 
+import com.infosys.Vitals_Service.service.WearableSimulatorService;
+
 @RestController
 @RequestMapping("/api/vitals")
 public class VitalsController {
@@ -35,13 +37,16 @@ public class VitalsController {
     private final VitalsService vitalsService;
     private final VitalsRepository vitalsRepository;
     private final SimulationStateRepository simulationStateRepository;
+    private final WearableSimulatorService wearableSimulatorService;
 
     public VitalsController(VitalsService vitalsService, 
                             VitalsRepository vitalsRepository,
-                            SimulationStateRepository simulationStateRepository) {
+                            SimulationStateRepository simulationStateRepository,
+                            WearableSimulatorService wearableSimulatorService) {
         this.vitalsService = vitalsService;
         this.vitalsRepository = vitalsRepository;
         this.simulationStateRepository = simulationStateRepository;
+        this.wearableSimulatorService = wearableSimulatorService;
     }
 
     @PostMapping
@@ -101,6 +106,14 @@ public class VitalsController {
                 .orElse(new SimulationState(patientId, "NORMAL"));
         state.setMode(mode);
         SimulationState saved = simulationStateRepository.save(state);
+        
+        // Trigger immediate simulation for patient so alert is published instantly
+        try {
+            wearableSimulatorService.simulateForPatient(patientId);
+        } catch (Exception ex) {
+            LOGGER.error("Error triggering immediate simulation for patient={}: {}", patientId, ex.getMessage());
+        }
+
         return new ResponseEntity<>(saved, HttpStatus.OK);
     }
 

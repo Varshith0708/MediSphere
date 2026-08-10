@@ -169,77 +169,93 @@ export default function AiAnalytics() {
 
     const patientId = selectedPatient.patientId;
     const gatewayWsUrl = `ws://localhost:8080/ws/predictions`;
+    const directWsUrl = `ws://localhost:8086/ws/predictions`;
     console.log('[AiAnalytics WS] Connecting to WebSocket at:', gatewayWsUrl);
     
-    let socket = new WebSocket(gatewayWsUrl);
+    let socket = null;
+    let attemptedDirect = false;
 
-    socket.onopen = () => {
-      console.log('[AiAnalytics WS] WebSocket connection established.');
-      setWsConnected(true);
-    };
-
-    socket.onmessage = async (event) => {
+    const connectWs = (url) => {
       try {
-        const payload = JSON.parse(event.data);
-        if (payload.patientId === patientId) {
-          console.log('[AiAnalytics WS] Live prediction update received via WebSocket:', payload);
-          
-          // Re-fetch latest vitals, twin state, and model details to ensure full synchronization
-          const [vLatest, hTwin, modelMeta] = await Promise.allSettled([
-            vitalsService.latest(patientId),
-            healthTwinService.get(patientId),
-            modelService.latest(),
-          ]);
+        socket = new WebSocket(url);
 
-          if (vLatest.status === 'fulfilled') setLatestVitals(vLatest.value);
-          if (hTwin.status === 'fulfilled') setLatestTwin(hTwin.value);
-          if (modelMeta.status === 'fulfilled') setModelMetadata(modelMeta.value);
+        socket.onopen = () => {
+          console.log('[AiAnalytics WS] WebSocket connection established at: ' + url);
+          setWsConnected(true);
+        };
 
-          // Construct new prediction item
-          const newPrediction = {
-            id: payload.predictionId,
-            timestamp: payload.timestamp,
-            cvdPrediction: payload.cvd?.prediction,
-            cvdProbability: payload.cvd?.probability,
-            cvdRiskLevel: payload.cvd?.riskLevel,
-            cvdConfidence: payload.cvd?.confidence,
-            diabetesPrediction: payload.diabetes?.prediction,
-            diabetesProbability: payload.diabetes?.probability,
-            diabetesRiskLevel: payload.diabetes?.riskLevel,
-            diabetesConfidence: payload.diabetes?.confidence,
-            modelVersion: payload.modelVersion || 'v1.0.0'
-          };
+        socket.onmessage = async (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.patientId === patientId) {
+              console.log('[AiAnalytics WS] Live prediction update received via WebSocket:', payload);
+              
+              const [vLatest, hTwin, modelMeta] = await Promise.allSettled([
+                vitalsService.latest(patientId),
+                healthTwinService.get(patientId),
+                modelService.latest(),
+              ]);
 
-          // Fetch explanation for new prediction
-          const exp = await explainabilityService.byPrediction(payload.predictionId).catch(() => null);
-          setLatestExplanation(exp);
-          
-          setPredictions((prev) => {
-            if (prev.some((p) => p.id === payload.predictionId)) {
-              return prev;
+              if (vLatest.status === 'fulfilled') setLatestVitals(vLatest.value);
+              if (hTwin.status === 'fulfilled') setLatestTwin(hTwin.value);
+              if (modelMeta.status === 'fulfilled') setModelMetadata(modelMeta.value);
+
+              const newPrediction = {
+                id: payload.predictionId,
+                timestamp: payload.timestamp,
+                cvdPrediction: payload.cvd?.prediction,
+                cvdProbability: payload.cvd?.probability,
+                cvdRiskLevel: payload.cvd?.riskLevel,
+                cvdConfidence: payload.cvd?.confidence,
+                diabetesPrediction: payload.diabetes?.prediction,
+                diabetesProbability: payload.diabetes?.probability,
+                diabetesRiskLevel: payload.diabetes?.riskLevel,
+                diabetesConfidence: payload.diabetes?.confidence,
+                modelVersion: payload.modelVersion || 'v1.0.0'
+              };
+
+              const exp = await explainabilityService.byPrediction(payload.predictionId).catch(() => null);
+              setLatestExplanation(exp);
+              
+              setPredictions((prev) => {
+                if (prev.some((p) => p.id === payload.predictionId)) {
+                  return prev;
+                }
+                return [newPrediction, ...prev];
+              });
             }
-            return [newPrediction, ...prev];
-          });
+          } catch (ex) {
+            console.error('[AiAnalytics WS] Error handling WebSocket message:', ex);
+          }
+        };
+
+        socket.onclose = () => {
+          setWsConnected(false);
+        };
+
+        socket.onerror = (err) => {
+          if (!attemptedDirect && url.includes('8080')) {
+            attemptedDirect = true;
+            console.warn('[AiAnalytics WS] Gateway WS handshake error. Falling back to direct WS at: ' + directWsUrl);
+            connectWs(directWsUrl);
+          } else {
+            console.error('[AiAnalytics WS] Error:', err);
+          }
+        };
+      } catch (err) {
+        if (!attemptedDirect) {
+          attemptedDirect = true;
+          connectWs(directWsUrl);
         }
-      } catch (ex) {
-        console.error('[AiAnalytics WS] Error handling WebSocket message:', ex);
       }
     };
 
-    socket.onclose = () => {
-      console.log('[AiAnalytics WS] WebSocket connection closed. Retrying in 5 seconds...');
-      setWsConnected(false);
-      setTimeout(() => {
-        setRetryTrigger((prev) => prev + 1);
-      }, 5000);
-    };
-
-    socket.onerror = (err) => {
-      console.error('[AiAnalytics WS] WebSocket Error:', err);
-    };
+    connectWs(gatewayWsUrl);
 
     return () => {
-      socket.close();
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.close();
+      }
     };
   }, [selectedPatient, retryTrigger]);
 

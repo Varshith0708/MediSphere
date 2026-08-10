@@ -20,7 +20,31 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaTopicConfig {
 
     @Bean
-    NewTopic patientVitalsTopic(@Value("${medisphere.kafka.topics.patient-vitals}") String topicName) {
+    NewTopic vitalsStreamTopic(@Value("${medisphere.kafka.topics.vitals-stream:vitals-stream}") String topicName) {
+        return TopicBuilder.name(topicName)
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    NewTopic alertsStreamTopic(@Value("${medisphere.kafka.topics.alerts-stream:alerts-stream}") String topicName) {
+        return TopicBuilder.name(topicName)
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    NewTopic notificationStreamTopic(@Value("${medisphere.kafka.topics.notification-stream:notification-stream}") String topicName) {
+        return TopicBuilder.name(topicName)
+                .partitions(1)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    NewTopic patientVitalsTopic(@Value("${medisphere.kafka.topics.patient-vitals:patient-vitals}") String topicName) {
         return TopicBuilder.name(topicName)
                 .partitions(1)
                 .replicas(1)

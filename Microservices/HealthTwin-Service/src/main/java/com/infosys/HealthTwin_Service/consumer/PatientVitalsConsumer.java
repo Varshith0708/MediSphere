@@ -41,7 +41,7 @@ public class PatientVitalsConsumer {
     }
 
     @KafkaListener(
-            topics = "${medisphere.kafka.topics.patient-vitals}",
+            topics = "${medisphere.kafka.topics.vitals-stream:vitals-stream}",
             groupId = "${spring.kafka.consumer.group-id}")
     public void consume(PatientVitalsEvent event) {
         if (event.getPatientId() == null || event.getPatientId().isBlank()) {

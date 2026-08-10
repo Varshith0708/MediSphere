@@ -86,6 +86,16 @@ def predict_both_route():
         logger.error(f"Prediction failed: {e}", exc_info=True)
         return jsonify({"error": f"Prediction failed: {str(e)}"}), 500
 
+@app.route('/anomaly/detect', methods=['POST'])
+def anomaly_detect_route():
+    try:
+        data = request.get_json(silent=True) or {}
+        result = model_manager.detect_anomaly(data)
+        return jsonify(result), 200
+    except Exception as e:
+        logger.error(f"Anomaly detection failed: {e}", exc_info=True)
+        return jsonify({"error": f"Anomaly detection failed: {str(e)}"}), 500
+
 @app.route('/health', methods=['GET'])
 def health_route():
     # Health checks that verify lazy loading/warmup status and GPU details

@@ -18,7 +18,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
 
                 // Public URLs
-                .requestMatchers("/actuator/**").permitAll()
+                .requestMatchers("/actuator/**", "/ws/**").permitAll()
 
                 // Secure all microservice APIs
                 .requestMatchers("/api/patients/**").authenticated()

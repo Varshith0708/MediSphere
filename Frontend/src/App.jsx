@@ -15,6 +15,10 @@ import AiAnalytics from './pages/AiAnalytics.jsx';
 import ModelManagement from './pages/ModelManagement.jsx';
 import ValidationDashboard from './pages/ValidationDashboard.jsx';
 import FederatedLearningDashboard from './pages/FederatedLearningDashboard.jsx';
+import AlertsPage from './pages/AlertsPage.jsx';
+import DoctorMonitoringCenter from './pages/DoctorMonitoringCenter.jsx';
+import AlertHistoryPage from './pages/AlertHistoryPage.jsx';
+import PopulationMonitoringPage from './pages/PopulationMonitoringPage.jsx';
 
 export default function App() {
   return (
@@ -30,6 +34,10 @@ export default function App() {
           <Route path="/patients/new" element={<PatientRegistration />} />
           <Route path="/patients/:patientId" element={<PatientDetails />} />
           <Route path="/patients/:patientId/edit" element={<PatientRegistration />} />
+          <Route path="/alerts" element={<AlertsPage />} />
+          <Route path="/monitoring" element={<DoctorMonitoringCenter />} />
+          <Route path="/monitoring/alerts" element={<AlertHistoryPage />} />
+          <Route path="/monitoring/population" element={<PopulationMonitoringPage />} />
           <Route path="/vitals" element={<VitalsPage />} />
           <Route path="/twins" element={<HealthTwinPage />} />
           <Route path="/consents" element={<ConsentsPage />} />

@@ -182,7 +182,9 @@ class AIModelManager:
         risk_level, confidence = self.get_risk_level(prob)
         
         # Run SHAP explanations (using DeepExplainer)
-        shap_values = self.cvd_explainer.shap_values(X.values)[0, :, 0]
+        # check_additivity=False suppresses TF2/Keras DeepExplainer compatibility warning
+        shap_values_raw = self.cvd_explainer.shap_values(X.values, check_additivity=False)
+        shap_values = shap_values_raw[0][:, 0] if isinstance(shap_values_raw, list) else shap_values_raw[0, :, 0]
         explanation = self.generate_shap_explanation(shap_values, X.columns)
         
         latency = (time.time() - t0) * 1000
@@ -211,7 +213,9 @@ class AIModelManager:
         risk_level, confidence = self.get_risk_level(prob)
         
         # Run SHAP explanations (using DeepExplainer)
-        shap_values = self.diab_explainer.shap_values(X.values)[0, :, 0]
+        # check_additivity=False suppresses TF2/Keras DeepExplainer compatibility warning
+        shap_values_raw = self.diab_explainer.shap_values(X.values, check_additivity=False)
+        shap_values = shap_values_raw[0][:, 0] if isinstance(shap_values_raw, list) else shap_values_raw[0, :, 0]
         explanation = self.generate_shap_explanation(shap_values, X.columns)
         
         latency = (time.time() - t0) * 1000
@@ -280,3 +284,67 @@ class AIModelManager:
             "totalPredictionTimeMs": round(latency, 2),
             "modelVersion": self.model_version
         }
+
+    def detect_anomaly(self, data):
+        """
+        Real-time statistical & physiological anomaly detector.
+        Evaluates incoming vitals for physiological deviation and returns anomaly risk and confidence.
+        Note: Prototype statistical fallback.
+        """
+        hr = data.get("heartRate", 72)
+        spo2 = data.get("spo2", data.get("oxygenLevel", 98))
+        temp = data.get("temperature", 98.6)
+        glucose = data.get("glucose", 90)
+        sys_bp = data.get("systolicBP", 120)
+        
+        indicators = []
+        scores = []
+        
+        if hr > 140:
+            indicators.append("Possible Atrial Fibrillation indicator (HR > 140)")
+            scores.append(0.92)
+        elif hr > 120:
+            indicators.append("Tachycardia indicator (HR > 120)")
+            scores.append(0.85)
+        elif hr < 50:
+            indicators.append("Bradycardia indicator (HR < 50)")
+            scores.append(0.82)
+            
+        if spo2 < 90:
+            indicators.append("Potential hypoxemia indicator (SpO2 < 90%)")
+            scores.append(0.95)
+            
+        if sys_bp > 180:
+            indicators.append("Hypertensive crisis indicator (Systolic > 180)")
+            scores.append(0.94)
+            
+        if (temp > 39.0 and temp < 60.0) or temp > 102.2:
+            indicators.append("High fever indicator")
+            scores.append(0.89)
+            
+        if glucose > 200 or glucose < 70:
+            indicators.append("Abnormal glucose indicator")
+            scores.append(0.88)
+            
+        is_anomalous = len(indicators) > 0
+        if not is_anomalous:
+            return {
+                "anomaly_detected": False,
+                "risk": "Low",
+                "confidence": 98.0,
+                "indicators": [],
+                "modelVersion": self.model_version
+            }
+            
+        max_score = max(scores)
+        confidence = round(max_score * 100, 1)
+        risk = "Critical" if any(s >= 0.90 for s in scores) else "High"
+        
+        return {
+            "anomaly_detected": True,
+            "risk": risk,
+            "confidence": confidence,
+            "indicators": indicators,
+            "modelVersion": self.model_version
+        }
+

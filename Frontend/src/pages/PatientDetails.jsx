@@ -46,6 +46,7 @@ import EmptyState from '../components/EmptyState.jsx';
 import ErrorState from '../components/ErrorState.jsx';
 import LoadingState from '../components/LoadingState.jsx';
 import PageHeader from '../components/PageHeader.jsx';
+import { alertService } from '../services/alertService.js';
 import { patientService } from '../services/patientService.js';
 import { vitalsService } from '../services/vitalsService.js';
 import { healthTwinService } from '../services/healthTwinService.js';
@@ -365,10 +366,8 @@ export default function PatientDetails() {
   const [predictionHistory, setPredictionHistory] = useState([]);
   const [twin, setTwin] = useState(null);
   
-  const [simulationMode, setSimulationMode] = useState('NORMAL');
-  const [wsConnected, setWsConnected] = useState(false);
-  const [latestExplanation, setLatestExplanation] = useState(null);
-  const [retryTrigger, setRetryTrigger] = useState(0);
+  const [recentClinicalAlerts, setRecentClinicalAlerts] = useState([]);
+  const latestTimestampRef = useRef(0);
 
   const loadData = async () => {
     setLoading(true);
@@ -377,20 +376,25 @@ export default function PatientDetails() {
       const pData = await patientService.get(patientId);
       setPatient(pData);
 
-      const [vLatest, vHist, hTwin, pHist] = await Promise.allSettled([
+      const [vLatest, vHist, hTwin, pHist, pAlerts] = await Promise.allSettled([
         vitalsService.latest(patientId),
         vitalsService.history(patientId),
         healthTwinService.get(patientId),
         predictionService.history(patientId),
+        alertService.getPatientHistory(patientId),
       ]);
 
       const loadedVitals = vLatest.status === 'fulfilled' ? vLatest.value : null;
       setLatestVitals(loadedVitals);
+      if (loadedVitals && loadedVitals.timestamp) {
+        latestTimestampRef.current = new Date(loadedVitals.timestamp).getTime();
+      }
       setVitalsHistory(vHist.status === 'fulfilled' ? vHist.value : []);
       
       const loadedPredictions = pHist.status === 'fulfilled' ? pHist.value : [];
       setPredictionHistory(loadedPredictions);
       setTwin(hTwin.status === 'fulfilled' ? hTwin.value : null);
+      setRecentClinicalAlerts(pAlerts.status === 'fulfilled' ? (pAlerts.value || []) : []);
 
       if (loadedVitals && loadedVitals.simulationMode) {
         setSimulationMode(loadedVitals.simulationMode);
@@ -411,79 +415,128 @@ export default function PatientDetails() {
     loadData();
   }, [patientId]);
 
-  // Establish WebSockets connection for live updates
+  // Establish WebSockets connection + 6-second polling fallback with clean teardown
   useEffect(() => {
     if (!patientId) return undefined;
 
     const gatewayWsUrl = `ws://localhost:8080/ws/predictions`;
-    console.log('[WebSocket Client] Connecting to WebSocket at: ' + gatewayWsUrl);
+    const directWsUrl = `ws://localhost:8086/ws/predictions`;
+    console.log('[Patient 360 WS] Connecting to WebSocket at: ' + gatewayWsUrl);
     
-    let socket = new WebSocket(gatewayWsUrl);
+    let socket = null;
+    let attemptedDirect = false;
 
-    socket.onopen = () => {
-      console.log('[WebSocket Client] WebSocket connection established.');
-      setWsConnected(true);
-    };
-
-    socket.onmessage = async (event) => {
+    const connectWs = (url) => {
       try {
-        const payload = JSON.parse(event.data);
-        if (payload.patientId === patientId) {
-          console.log('[WebSocket Client] Live prediction update received via WebSocket.');
-          
-          const [vLatest, vHist, hTwin] = await Promise.allSettled([
-            vitalsService.latest(patientId),
-            vitalsService.history(patientId),
-            healthTwinService.get(patientId)
-          ]);
+        socket = new WebSocket(url);
 
-          if (vLatest.status === 'fulfilled') setLatestVitals(vLatest.value);
-          if (vHist.status === 'fulfilled') setVitalsHistory(vHist.value);
-          if (hTwin.status === 'fulfilled') setTwin(hTwin.value);
+        socket.onopen = () => {
+          console.log('[Patient 360 WS] WebSocket connection established at: ' + url);
+          setWsConnected(true);
+        };
 
-          const newPrediction = {
-            id: payload.predictionId,
-            timestamp: payload.timestamp,
-            cvdPrediction: payload.cvd?.prediction,
-            cvdProbability: payload.cvd?.probability,
-            cvdRiskLevel: payload.cvd?.riskLevel,
-            cvdConfidence: payload.cvd?.confidence,
-            diabetesPrediction: payload.diabetes?.prediction,
-            diabetesProbability: payload.diabetes?.probability,
-            diabetesRiskLevel: payload.diabetes?.riskLevel,
-            diabetesConfidence: payload.diabetes?.confidence,
-            modelVersion: payload.modelVersion || 'v1.0.0'
-          };
+        socket.onmessage = async (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (payload.patientId === patientId) {
+              console.log('[Patient 360 WS] Live prediction/vital update received via WebSocket.');
+              
+              const [vLatest, vHist, hTwin, pAlerts] = await Promise.allSettled([
+                vitalsService.latest(patientId),
+                vitalsService.history(patientId),
+                healthTwinService.get(patientId),
+                alertService.getPatientHistory(patientId),
+              ]);
 
-          setPredictionHistory((prev) => {
-            if (prev.some((p) => p.id === payload.predictionId)) {
-              return prev;
+              if (vLatest.status === 'fulfilled' && vLatest.value) {
+                setLatestVitals(vLatest.value);
+                if (vLatest.value.timestamp) {
+                  latestTimestampRef.current = new Date(vLatest.value.timestamp).getTime();
+                }
+              }
+              if (vHist.status === 'fulfilled') setVitalsHistory(vHist.value);
+              if (hTwin.status === 'fulfilled') setTwin(hTwin.value);
+              if (pAlerts.status === 'fulfilled') setRecentClinicalAlerts(pAlerts.value || []);
+
+              const newPrediction = {
+                id: payload.predictionId,
+                timestamp: payload.timestamp,
+                cvdPrediction: payload.cvd?.prediction,
+                cvdProbability: payload.cvd?.probability,
+                cvdRiskLevel: payload.cvd?.riskLevel,
+                cvdConfidence: payload.cvd?.confidence,
+                diabetesPrediction: payload.diabetes?.prediction,
+                diabetesProbability: payload.diabetes?.probability,
+                diabetesRiskLevel: payload.diabetes?.riskLevel,
+                diabetesConfidence: payload.diabetes?.confidence,
+                modelVersion: payload.modelVersion || 'v1.0.0'
+              };
+
+              setPredictionHistory((prev) => {
+                if (prev.some((p) => p.id === payload.predictionId)) {
+                  return prev;
+                }
+                return [newPrediction, ...prev];
+              });
+
+              const exp = await explainabilityService.byPrediction(payload.predictionId).catch(() => null);
+              setLatestExplanation(exp);
             }
-            return [newPrediction, ...prev];
-          });
+          } catch (ex) {
+            console.error('Error handling WebSocket message:', ex);
+          }
+        };
 
-          const exp = await explainabilityService.byPrediction(payload.predictionId).catch(() => null);
-          setLatestExplanation(exp);
+        socket.onclose = () => {
+          setWsConnected(false);
+        };
+
+        socket.onerror = (err) => {
+          if (!attemptedDirect && url.includes('8080')) {
+            attemptedDirect = true;
+            console.warn('[Patient 360 WS] Gateway WS handshake error. Falling back to direct WS at: ' + directWsUrl);
+            connectWs(directWsUrl);
+          } else {
+            console.error('WebSocket Error:', err);
+          }
+        };
+      } catch (err) {
+        if (!attemptedDirect) {
+          attemptedDirect = true;
+          connectWs(directWsUrl);
         }
-      } catch (ex) {
-        console.error('Error handling WebSocket message:', ex);
       }
     };
 
-    socket.onclose = () => {
-      console.log('[WebSocket Client] WebSocket connection closed. Retrying in 5 seconds...');
-      setWsConnected(false);
-      setTimeout(() => {
-        setRetryTrigger((prev) => prev + 1);
-      }, 5000);
-    };
+    connectWs(gatewayWsUrl);
 
-    socket.onerror = (err) => {
-      console.error('WebSocket Error:', err);
-    };
+    // Setup 6-second polling fallback that respects timestamp ordering
+    const pollInterval = setInterval(async () => {
+      try {
+        const [vLatest, pAlerts] = await Promise.all([
+          vitalsService.latest(patientId).catch(() => null),
+          alertService.getPatientHistory(patientId).catch(() => []),
+        ]);
+
+        if (vLatest && vLatest.timestamp) {
+          const vTime = new Date(vLatest.timestamp).getTime();
+          if (vTime >= latestTimestampRef.current) {
+            latestTimestampRef.current = vTime;
+            setLatestVitals(vLatest);
+            if (vLatest.simulationMode) setSimulationMode(vLatest.simulationMode);
+          }
+        }
+        if (pAlerts) setRecentClinicalAlerts(pAlerts);
+      } catch (err) {
+        console.warn('[Patient 360 Poll] Fallback poll error:', err);
+      }
+    }, 6000);
 
     return () => {
-      socket.close();
+      clearInterval(pollInterval);
+      if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        socket.close();
+      }
     };
   }, [patientId, retryTrigger]);
 
@@ -736,9 +789,21 @@ export default function PatientDetails() {
           {/* Column 2: Latest Vitals Card */}
           <Card sx={{ borderRadius: 2 }}>
             <CardContent sx={{ p: 3 }}>
-              <Typography variant="h6" fontWeight={800} gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <MdFavorite color="#e53935" /> Latest Wearable Vitals
-              </Typography>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                <Typography variant="h6" fontWeight={800} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <MdFavorite color="#e53935" /> Latest Wearable Vitals
+                </Typography>
+                {latestVitals && (
+                  <Chip
+                    icon={<Box sx={{ width: 6, height: 6, borderRadius: '50%', bgcolor: '#2e7d32', ml: 1 }} />}
+                    label={`Last updated: ${new Date(latestVitals.timestamp || Date.now()).toLocaleTimeString()}`}
+                    size="small"
+                    color="success"
+                    variant="outlined"
+                    sx={{ fontWeight: 700, fontSize: 11 }}
+                  />
+                )}
+              </Box>
               <Divider sx={{ mb: 2 }} />
               {latestVitals ? (
                 <Stack spacing={2}>
@@ -786,20 +851,59 @@ export default function PatientDetails() {
                   </Box>
                   <Divider sx={{ my: 1 }} />
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="caption" color="text.secondary">BMI</Typography>
-                    <Typography fontWeight={750} variant="caption">24.5 kg/m²</Typography>
+                    <Typography variant="caption" color="text.secondary">Simulation Mode</Typography>
+                    <Chip label={latestVitals.simulationMode || 'NORMAL'} size="small" color={latestVitals.simulationMode === 'NORMAL' ? 'default' : 'error'} sx={{ fontWeight: 800 }} />
                   </Box>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="caption" color="text.secondary">Height</Typography>
-                    <Typography fontWeight={750} variant="caption">{twin?.height || 175} cm</Typography>
-                  </Box>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Typography variant="caption" color="text.secondary">Weight</Typography>
-                    <Typography fontWeight={750} variant="caption">{twin?.weight || 80} kg</Typography>
+                    <Typography variant="caption" color="text.secondary">Device</Typography>
+                    <Typography fontWeight={750} variant="caption">{latestVitals.deviceName || 'Smartwatch Active v4'}</Typography>
                   </Box>
                 </Stack>
               ) : (
                 <EmptyState title="No Vitals Available" message="Smartwatch simulation is starting up..." />
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Recent Clinical Alerts Card */}
+          <Card sx={{ borderRadius: 2, mt: 3 }}>
+            <CardContent sx={{ p: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                <Typography variant="h6" fontWeight={800} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <MdNotificationsActive color="#d32f2f" /> Recent Clinical Alerts
+                </Typography>
+                <Button size="small" onClick={() => navigate('/alerts')}>View All Alerts</Button>
+              </Box>
+              <Divider sx={{ mb: 2 }} />
+              {recentClinicalAlerts.length > 0 ? (
+                <Stack spacing={1.5}>
+                  {recentClinicalAlerts.slice(0, 5).map((al) => (
+                    <Box key={al.alertId || al.id} sx={{ p: 1.5, bgcolor: '#fafafa', borderRadius: 2, borderLeft: al.severity === 'CRITICAL' ? '4px solid #d32f2f' : '4px solid #ef6c00' }}>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1a237e' }}>
+                          {al.condition}
+                        </Typography>
+                        <Chip
+                          label={al.severity}
+                          size="small"
+                          color={al.severity === 'CRITICAL' ? 'error' : 'warning'}
+                          sx={{ fontWeight: 800, height: 20, fontSize: 10 }}
+                        />
+                      </Box>
+                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+                        {al.message}
+                      </Typography>
+                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
+                        <Typography variant="caption" color="text.secondary">
+                          {al.detectedAt ? new Date(al.detectedAt).toLocaleTimeString() : 'Recent'}
+                        </Typography>
+                        <Chip label={al.status} size="small" variant="outlined" sx={{ height: 18, fontSize: 10 }} />
+                      </Box>
+                    </Box>
+                  ))}
+                </Stack>
+              ) : (
+                <EmptyState title="No Active Alerts" message="No abnormal clinical thresholds detected for this patient." />
               )}
             </CardContent>
           </Card>

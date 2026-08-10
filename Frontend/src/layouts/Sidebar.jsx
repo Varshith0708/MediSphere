@@ -35,7 +35,10 @@ function SidebarContent() {
               <ListItemIcon sx={{ minWidth: 38, color: selected ? 'primary.main' : 'text.secondary', fontSize: 22 }}>
                 <Icon />
               </ListItemIcon>
-              <ListItemText primary={item.label} primaryTypographyProps={{ fontWeight: selected ? 700 : 500 }} />
+              <ListItemText
+                primary={item.label}
+                slotProps={{ primary: { sx: { fontWeight: selected ? 700 : 500 } } }}
+              />
             </ListItemButton>
           );
         })}

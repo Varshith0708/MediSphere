@@ -7,6 +7,8 @@ const apiClient = axios.create({
   timeout: 15000,
 });
 
+let refreshPromise = null;
+
 apiClient.interceptors.request.use(async (config) => {
   let token = getAccessToken();
   const refreshToken = getRefreshToken();
@@ -14,18 +16,29 @@ apiClient.interceptors.request.use(async (config) => {
   if (token) {
     if (isTokenExpired(token)) {
       if (refreshToken) {
+        if (!refreshPromise) {
+          console.log('[API Interceptor] Token expired. Initiating silent token refresh...');
+          refreshPromise = refreshAccessToken(refreshToken)
+            .then((result) => {
+              setAccessToken(result.accessToken);
+              setRefreshToken(result.refreshToken);
+              console.log('[API Interceptor] Token refreshed successfully.');
+              return result.accessToken;
+            })
+            .catch((err) => {
+              console.error('[API Interceptor] Silent refresh failed:', err);
+              clearAuthStorage();
+              window.dispatchEvent(new CustomEvent('medisphere:auth-expired'));
+              throw new axios.Cancel('Session expired');
+            })
+            .finally(() => {
+              refreshPromise = null;
+            });
+        }
         try {
-          console.log('[API Interceptor] Token expired. Attempting silent token refresh...');
-          const result = await refreshAccessToken(refreshToken);
-          setAccessToken(result.accessToken);
-          setRefreshToken(result.refreshToken);
-          token = result.accessToken;
-          console.log('[API Interceptor] Token refreshed successfully.');
+          token = await refreshPromise;
         } catch (err) {
-          console.error('[API Interceptor] Silent refresh failed:', err);
-          clearAuthStorage();
-          window.dispatchEvent(new CustomEvent('medisphere:auth-expired'));
-          return Promise.reject(new axios.Cancel('Session expired'));
+          return Promise.reject(err);
         }
       } else {
         clearAuthStorage();

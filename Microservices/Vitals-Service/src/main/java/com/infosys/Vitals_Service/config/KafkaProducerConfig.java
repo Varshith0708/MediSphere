@@ -45,4 +45,36 @@ public class KafkaProducerConfig {
             ProducerFactory<String, PatientVitalsEvent> vitalsProducerFactory) {
         return new KafkaTemplate<>(vitalsProducerFactory);
     }
+
+    @Bean
+    public ProducerFactory<String, com.infosys.Vitals_Service.dto.AlertEvent> alertProducerFactory() {
+        Map<String, Object> props = new HashMap<>();
+        props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
+        props.put(JsonSerializer.ADD_TYPE_INFO_HEADERS, false);
+        return new DefaultKafkaProducerFactory<>(props);
+    }
+
+    @Bean
+    public KafkaTemplate<String, com.infosys.Vitals_Service.dto.AlertEvent> alertKafkaTemplate(
+            ProducerFactory<String, com.infosys.Vitals_Service.dto.AlertEvent> alertProducerFactory) {
+        return new KafkaTemplate<>(alertProducerFactory);
+    }
+
+    @Bean
+    public ProducerFactory<String, com.infosys.Vitals_Service.dto.NotificationEvent> notificationProducerFactory() {
+        Map<String, Object> props = new HashMap<>();
+        props.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+        props.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        props.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, JsonSerializer.class);
+        props.put(JsonSerializer.ADD_TYPE_INFO_HEADERS, false);
+        return new DefaultKafkaProducerFactory<>(props);
+    }
+
+    @Bean
+    public KafkaTemplate<String, com.infosys.Vitals_Service.dto.NotificationEvent> notificationKafkaTemplate(
+            ProducerFactory<String, com.infosys.Vitals_Service.dto.NotificationEvent> notificationProducerFactory) {
+        return new KafkaTemplate<>(notificationProducerFactory);
+    }
 }

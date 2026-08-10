@@ -27,6 +27,7 @@ public class WearableSimulatorService {
     private final PatientInfoRepository patientInfoRepository;
     private final SimulationStateRepository simulationStateRepository;
     private final KafkaPublisher kafkaPublisher;
+    private final com.infosys.Vitals_Service.consumer.VitalsAnomalyConsumer vitalsAnomalyConsumer;
 
     @Value("${vitals.simulation.enabled:true}")
     private boolean enabled;
@@ -34,11 +35,13 @@ public class WearableSimulatorService {
     public WearableSimulatorService(VitalsRepository vitalsRepository,
                                    PatientInfoRepository patientInfoRepository,
                                    SimulationStateRepository simulationStateRepository,
-                                   KafkaPublisher kafkaPublisher) {
+                                   KafkaPublisher kafkaPublisher,
+                                   com.infosys.Vitals_Service.consumer.VitalsAnomalyConsumer vitalsAnomalyConsumer) {
         this.vitalsRepository = vitalsRepository;
         this.patientInfoRepository = patientInfoRepository;
         this.simulationStateRepository = simulationStateRepository;
         this.kafkaPublisher = kafkaPublisher;
+        this.vitalsAnomalyConsumer = vitalsAnomalyConsumer;
     }
 
     @Scheduled(fixedDelayString = "${vitals.simulation.interval:30000}")
@@ -64,7 +67,7 @@ public class WearableSimulatorService {
         LOGGER.info("Automated wearable vital sign simulation round completed.");
     }
 
-    private void simulateForPatient(String patientId) {
+    public void simulateForPatient(String patientId) {
         // Fetch active simulation mode, default to NORMAL
         String mode = simulationStateRepository.findById(patientId)
                 .map(SimulationState::getMode)
@@ -136,22 +139,29 @@ public class WearableSimulatorService {
         } catch (Exception ex) {
             LOGGER.warn("Failed to publish simulation event to Kafka for patientId={}: {}", patientId, ex.getMessage());
         }
+
+        // Direct clinical rule evaluation for real-time alert trigger
+        try {
+            vitalsAnomalyConsumer.consumeVitalsForAnomaly(com.infosys.Vitals_Service.dto.PatientVitalsEvent.from(saved));
+        } catch (Exception ex) {
+            LOGGER.error("Error evaluating vitals anomaly for patientId={}: {}", patientId, ex.getMessage());
+        }
     }
 
     private int getBaselineHeartRate(String mode) {
         return switch (mode) {
+            case "CARDIAC", "EMERGENCY" -> 148;
             case "EXERCISE" -> 120;
             case "SLEEPING" -> 55;
-            case "EMERGENCY" -> 145;
             default -> 72;
         };
     }
 
     private int varyHeartRate(int current, String mode) {
         int targetMin = 60, targetMax = 100;
-        if ("EXERCISE".equals(mode)) { targetMin = 110; targetMax = 160; }
+        if ("CARDIAC".equals(mode) || "EMERGENCY".equals(mode)) { targetMin = 142; targetMax = 175; }
+        else if ("EXERCISE".equals(mode)) { targetMin = 110; targetMax = 160; }
         else if ("SLEEPING".equals(mode)) { targetMin = 48; targetMax = 62; }
-        else if ("EMERGENCY".equals(mode)) { targetMin = 135; targetMax = 180; }
 
         int change = RANDOM.nextInt(7) - 3; // -3 to +3
         int next = current + change;
@@ -160,9 +170,9 @@ public class WearableSimulatorService {
 
     private String getBaselineBloodPressure(String mode) {
         return switch (mode) {
+            case "HYPERTENSION", "EMERGENCY" -> "190/105";
             case "EXERCISE" -> "140/85";
             case "SLEEPING" -> "100/65";
-            case "HYPERTENSION", "EMERGENCY" -> "160/100";
             default -> "120/80";
         };
     }
@@ -178,10 +188,9 @@ public class WearableSimulatorService {
         int sysMin = 110, sysMax = 130;
         int diaMin = 70, diaMax = 85;
 
-        if ("EXERCISE".equals(mode)) { sysMin = 130; sysMax = 160; diaMin = 80; diaMax = 90; }
+        if ("HYPERTENSION".equals(mode) || "EMERGENCY".equals(mode)) { sysMin = 182; sysMax = 205; diaMin = 95; diaMax = 120; }
+        else if ("EXERCISE".equals(mode)) { sysMin = 130; sysMax = 160; diaMin = 80; diaMax = 90; }
         else if ("SLEEPING".equals(mode)) { sysMin = 95; sysMax = 110; diaMin = 60; diaMax = 70; }
-        else if ("HYPERTENSION".equals(mode)) { sysMin = 140; sysMax = 180; diaMin = 90; diaMax = 110; }
-        else if ("EMERGENCY".equals(mode)) { sysMin = 160; sysMax = 200; diaMin = 95; diaMax = 120; }
 
         sys += (RANDOM.nextInt(11) - 5); // -5 to +5
         dia += (RANDOM.nextInt(11) - 5);
@@ -194,18 +203,18 @@ public class WearableSimulatorService {
 
     private double getBaselineTemperature(String mode) {
         return switch (mode) {
+            case "FEVER", "EMERGENCY" -> 103.0;
             case "EXERCISE" -> 99.2;
             case "SLEEPING" -> 97.4;
-            case "EMERGENCY" -> 101.5;
             default -> 98.6;
         };
     }
 
     private double varyTemperature(double current, String mode) {
         double min = 97.5, max = 99.0;
-        if ("EXERCISE".equals(mode)) { min = 98.8; max = 100.2; }
+        if ("FEVER".equals(mode) || "EMERGENCY".equals(mode)) { min = 102.5; max = 104.5; }
+        else if ("EXERCISE".equals(mode)) { min = 98.8; max = 100.2; }
         else if ("SLEEPING".equals(mode)) { min = 97.0; max = 98.0; }
-        else if ("EMERGENCY".equals(mode)) { min = 100.5; max = 103.5; }
 
         double change = (RANDOM.nextInt(5) - 2) * 0.1; // -0.2 to +0.2
         double next = current + change;
@@ -213,13 +222,13 @@ public class WearableSimulatorService {
     }
 
     private int getBaselineOxygen(String mode) {
-        return "EMERGENCY".equals(mode) ? 88 : 98;
+        return ("HYPOXEMIA".equals(mode) || "EMERGENCY".equals(mode)) ? 86 : 98;
     }
 
     private int varyOxygen(int current, String mode) {
         int min = 95, max = 100;
-        if ("SLEEPING".equals(mode)) { min = 96; max = 99; }
-        else if ("EMERGENCY".equals(mode)) { min = 82; max = 90; }
+        if ("HYPOXEMIA".equals(mode) || "EMERGENCY".equals(mode)) { min = 82; max = 89; }
+        else if ("SLEEPING".equals(mode)) { min = 96; max = 99; }
 
         int change = RANDOM.nextInt(3) - 1; // -1 to +1
         int next = current + change;
@@ -248,16 +257,14 @@ public class WearableSimulatorService {
 
     private int getBaselineGlucose(String mode) {
         return switch (mode) {
-            case "DIABETES" -> 180;
-            case "EMERGENCY" -> 220;
+            case "DIABETES", "EMERGENCY" -> 235;
             default -> 90;
         };
     }
 
     private int varyGlucose(int current, String mode) {
         int min = 70, max = 110;
-        if ("DIABETES".equals(mode)) { min = 140; max = 250; }
-        else if ("EMERGENCY".equals(mode)) { min = 160; max = 300; }
+        if ("DIABETES".equals(mode) || "EMERGENCY".equals(mode)) { min = 210; max = 270; }
 
         int change = RANDOM.nextInt(11) - 5; // -5 to +5
         int next = current + change;

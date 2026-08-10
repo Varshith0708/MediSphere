@@ -23,7 +23,7 @@ public class KafkaPublisherImpl implements KafkaPublisher {
 
     public KafkaPublisherImpl(
             @Qualifier("vitalsKafkaTemplate") KafkaTemplate<String, PatientVitalsEvent> kafkaTemplate,
-            @Value("${medisphere.kafka.topics.patient-vitals}") String topicName) {
+            @Value("${medisphere.kafka.topics.vitals-stream:vitals-stream}") String topicName) {
         this.kafkaTemplate = kafkaTemplate;
         this.topicName = topicName;
     }
